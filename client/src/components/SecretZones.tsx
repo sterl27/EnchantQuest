@@ -1,7 +1,8 @@
-import { useRef, useEffect } from "react";
+import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useExploration } from "@/lib/stores/useExploration";
+import { useQuests } from "@/lib/stores/useQuests";
 
 interface SecretZone {
   id: string;
@@ -18,6 +19,8 @@ const secretZones: SecretZone[] = [
 export function SecretZones({ playerPosition }: { playerPosition: THREE.Vector3 | null }) {
   const discoveredRef = useRef(new Set<string>());
   const discoverSecret = useExploration((state) => state.discoverSecret);
+  const quests = useQuests((state) => state.quests);
+  const incrementObjective = useQuests((state) => state.incrementObjective);
   
   useFrame(() => {
     if (!playerPosition) return;
@@ -31,6 +34,17 @@ export function SecretZones({ playerPosition }: { playerPosition: THREE.Vector3 
       if (distance < zone.radius) {
         discoveredRef.current.add(zone.id);
         discoverSecret(zone.id);
+        
+        // Update quest objectives
+        quests.forEach(quest => {
+          if (quest.status === "active") {
+            quest.objectives.forEach(obj => {
+              if (obj.type === "discover" && !obj.completed) {
+                incrementObjective(quest.id, obj.id);
+              }
+            });
+          }
+        });
       }
     });
   });

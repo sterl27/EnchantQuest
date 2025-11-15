@@ -2,7 +2,10 @@ import { useExploration } from "@/lib/stores/useExploration";
 import { useAudio } from "@/lib/stores/useAudio";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Volume2, VolumeX, Play, Sparkles } from "lucide-react";
+import { Volume2, VolumeX, Play, Sparkles, Save, Upload } from "lucide-react";
+import { QuestUI } from "./QuestUI";
+import { saveGame, loadGame, hasSaveData } from "@/lib/stores/useSaveLoad";
+import { useState } from "react";
 
 export function GameUI() {
   const phase = useExploration((state) => state.phase);
@@ -11,10 +14,23 @@ export function GameUI() {
   const secrets = useExploration((state) => state.secrets);
   const isMuted = useAudio((state) => state.isMuted);
   const toggleMute = useAudio((state) => state.toggleMute);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   
   const collectedCount = collectibles.filter(c => c.collected).length;
   const totalCollectibles = collectibles.length;
   const discoveredSecrets = secrets.filter(s => s.discovered);
+  
+  const handleSave = () => {
+    const success = saveGame();
+    setSaveMessage(success ? "Game saved!" : "Save failed");
+    setTimeout(() => setSaveMessage(null), 2000);
+  };
+  
+  const handleLoad = () => {
+    const success = loadGame();
+    setSaveMessage(success ? "Game loaded!" : "No save found");
+    setTimeout(() => setSaveMessage(null), 2000);
+  };
   
   if (phase === "ready") {
     return (
@@ -35,14 +51,31 @@ export function GameUI() {
               <p>✨ Walk near items to collect them</p>
               <p>🔍 Discover {secrets.length} hidden secrets</p>
             </div>
-            <Button
-              onClick={startExploring}
-              size="lg"
-              className="w-full bg-purple-600 hover:bg-purple-700 text-white"
-            >
-              <Play className="w-5 h-5 mr-2" />
-              Start Exploring
-            </Button>
+            <div className="space-y-2">
+              <Button
+                onClick={startExploring}
+                size="lg"
+                className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+              >
+                <Play className="w-5 h-5 mr-2" />
+                Start New Game
+              </Button>
+              
+              {hasSaveData() && (
+                <Button
+                  onClick={() => {
+                    loadGame();
+                    startExploring();
+                  }}
+                  size="lg"
+                  variant="outline"
+                  className="w-full border-purple-500 text-purple-300 hover:bg-purple-900/50"
+                >
+                  <Upload className="w-5 h-5 mr-2" />
+                  Continue
+                </Button>
+              )}
+            </div>
           </div>
         </Card>
       </div>
@@ -51,35 +84,50 @@ export function GameUI() {
   
   return (
     <div className="fixed inset-0 pointer-events-none z-10">
+      {/* Quest UI */}
+      <QuestUI />
+      
       {/* Top bar with stats */}
-      <div className="absolute top-4 left-4 right-4 flex justify-between items-start">
-        <Card className="p-4 bg-black/70 border-purple-500/30 backdrop-blur-sm pointer-events-auto">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-white">
-              <Sparkles className="w-5 h-5 text-cyan-400" />
-              <span className="font-bold">Collectibles:</span>
-              <span className="text-cyan-400">{collectedCount} / {totalCollectibles}</span>
+      <div className="absolute top-4 right-4 flex justify-end items-start">
+        <div className="flex gap-2">
+          <Card className="p-4 bg-black/70 border-purple-500/30 backdrop-blur-sm pointer-events-auto">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-white">
+                <Sparkles className="w-5 h-5 text-cyan-400" />
+                <span className="font-bold">Collectibles:</span>
+                <span className="text-cyan-400">{collectedCount} / {totalCollectibles}</span>
+              </div>
+              <div className="flex items-center gap-2 text-white">
+                <Sparkles className="w-5 h-5 text-purple-400" />
+                <span className="font-bold">Secrets:</span>
+                <span className="text-purple-400">{discoveredSecrets.length} / {secrets.length}</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-white">
-              <Sparkles className="w-5 h-5 text-purple-400" />
-              <span className="font-bold">Secrets:</span>
-              <span className="text-purple-400">{discoveredSecrets.length} / {secrets.length}</span>
-            </div>
-          </div>
-        </Card>
-        
-        <Button
-          onClick={toggleMute}
-          variant="outline"
-          size="icon"
-          className="bg-black/70 border-purple-500/30 backdrop-blur-sm pointer-events-auto hover:bg-black/80"
-        >
-          {isMuted ? (
-            <VolumeX className="w-5 h-5 text-white" />
-          ) : (
-            <Volume2 className="w-5 h-5 text-white" />
-          )}
-        </Button>
+          </Card>
+          
+          <Button
+            onClick={handleSave}
+            variant="outline"
+            size="icon"
+            className="bg-black/70 border-purple-500/30 backdrop-blur-sm pointer-events-auto hover:bg-black/80"
+            title="Save Game"
+          >
+            <Save className="w-5 h-5 text-white" />
+          </Button>
+          
+          <Button
+            onClick={toggleMute}
+            variant="outline"
+            size="icon"
+            className="bg-black/70 border-purple-500/30 backdrop-blur-sm pointer-events-auto hover:bg-black/80"
+          >
+            {isMuted ? (
+              <VolumeX className="w-5 h-5 text-white" />
+            ) : (
+              <Volume2 className="w-5 h-5 text-white" />
+            )}
+          </Button>
+        </div>
       </div>
       
       {/* Discovered secrets notifications */}
@@ -99,6 +147,15 @@ export function GameUI() {
               </div>
             </Card>
           ))}
+        </div>
+      )}
+      
+      {/* Save message */}
+      {saveMessage && (
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <Card className="p-4 bg-green-900/90 border-green-400/50 backdrop-blur-sm">
+            <div className="text-white font-bold">{saveMessage}</div>
+          </Card>
         </div>
       )}
       

@@ -5,6 +5,8 @@ import { Player } from "./Player";
 import { EnchantedWorld } from "./EnchantedWorld";
 import { Collectibles } from "./Collectibles";
 import { SecretZones } from "./SecretZones";
+import { LockedGates } from "./LockedGates";
+import { NPCs } from "./NPCs";
 import { Camera } from "./Camera";
 import { Lighting } from "./Lighting";
 
@@ -36,6 +38,10 @@ export function Game() {
       <Collectibles playerPosition={playerPosition} />
       
       <SecretZones playerPosition={playerPosition} />
+      
+      <LockedGates playerPosition={playerPosition} />
+      
+      <NPCs playerPosition={playerPosition} />
       
       <Camera target={playerPosition} />
     </Canvas>

@@ -5,17 +5,32 @@ import * as THREE from "three";
 
 export function EnchantedWorld() {
   const grassTexture = useTexture("/textures/grass.png");
+  const sandTexture = useTexture("/textures/sand.jpg");
   
-  // Configure texture
+  // Configure textures
   grassTexture.wrapS = grassTexture.wrapT = THREE.RepeatWrapping;
   grassTexture.repeat.set(10, 10);
+  sandTexture.wrapS = sandTexture.wrapT = THREE.RepeatWrapping;
+  sandTexture.repeat.set(5, 5);
   
   return (
     <group>
-      {/* Ground plane */}
+      {/* Main ground plane - grass */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, 0]} receiveShadow>
         <planeGeometry args={[100, 100]} />
         <meshStandardMaterial map={grassTexture} color="#4a7c59" />
+      </mesh>
+      
+      {/* Crystal caves area - sandy ground */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[20, -0.05, -15]} receiveShadow>
+        <planeGeometry args={[20, 20]} />
+        <meshStandardMaterial map={sandTexture} color="#d4a574" />
+      </mesh>
+      
+      {/* Ancient ruins area - darker ground */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-20, -0.05, 15]} receiveShadow>
+        <planeGeometry args={[20, 20]} />
+        <meshStandardMaterial color="#2a2a2a" />
       </mesh>
       
       {/* Mystical trees */}
@@ -26,6 +41,12 @@ export function EnchantedWorld() {
       
       {/* Magical pillars */}
       <MagicalPillars />
+      
+      {/* Crystal caves biome */}
+      <CrystalCaves />
+      
+      {/* Ancient ruins biome */}
+      <AncientRuins />
     </group>
   );
 }
@@ -129,6 +150,83 @@ function MagicalPillar({ position, index }: { position: [number, number, number]
         <meshStandardMaterial color="#7c3aed" emissive="#7c3aed" emissiveIntensity={0.5} />
       </mesh>
       <pointLight ref={glowRef} position={[0, 4.3, 0]} color="#7c3aed" intensity={1} distance={8} />
+    </group>
+  );
+}
+
+function CrystalCaves() {
+  const positions = useMemo(() => [
+    [18, 0, -12], [22, 0, -18], [25, 0, -14],
+    [20, 0, -20], [24, 0, -16]
+  ], []);
+  
+  return (
+    <>
+      {positions.map((pos, i) => (
+        <Crystal key={`cave-crystal-${i}`} position={pos as [number, number, number]} index={i} />
+      ))}
+    </>
+  );
+}
+
+function Crystal({ position, index }: { position: [number, number, number]; index: number }) {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const offset = useMemo(() => Math.random() * Math.PI * 2, []);
+  
+  useFrame((state) => {
+    if (meshRef.current) {
+      meshRef.current.rotation.y = state.clock.elapsedTime * 0.5;
+    }
+  });
+  
+  return (
+    <group position={position}>
+      <mesh ref={meshRef} position={[0, 1.5, 0]} castShadow>
+        <coneGeometry args={[0.5, 3, 6]} />
+        <meshStandardMaterial
+          color="#22d3ee"
+          emissive="#22d3ee"
+          emissiveIntensity={0.4}
+          transparent
+          opacity={0.8}
+        />
+      </mesh>
+      <pointLight color="#22d3ee" intensity={0.8} distance={6} />
+    </group>
+  );
+}
+
+function AncientRuins() {
+  const positions = useMemo(() => [
+    [-18, 0, 12], [-22, 0, 18], [-16, 0, 16],
+    [-24, 0, 14], [-20, 0, 20]
+  ], []);
+  
+  return (
+    <>
+      {positions.map((pos, i) => (
+        <RuinColumn key={`ruin-${i}`} position={pos as [number, number, number]} index={i} />
+      ))}
+    </>
+  );
+}
+
+function RuinColumn({ position, index }: { position: [number, number, number]; index: number }) {
+  const height = useMemo(() => 2 + Math.random() * 3, []);
+  const isBroken = useMemo(() => Math.random() > 0.5, []);
+  
+  return (
+    <group position={position}>
+      <mesh position={[0, height / 2, 0]} castShadow>
+        <cylinderGeometry args={[0.4, 0.5, height, 8]} />
+        <meshStandardMaterial color="#555555" roughness={0.9} />
+      </mesh>
+      {isBroken && (
+        <mesh position={[0, height + 0.3, 0]} rotation={[0.3, 0, 0.2]} castShadow>
+          <cylinderGeometry args={[0.4, 0.4, 0.8, 8]} />
+          <meshStandardMaterial color="#555555" roughness={0.9} />
+        </mesh>
+      )}
     </group>
   );
 }

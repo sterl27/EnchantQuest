@@ -1,8 +1,9 @@
-import { useRef, useEffect } from "react";
+import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useExploration } from "@/lib/stores/useExploration";
 import { useAudio } from "@/lib/stores/useAudio";
+import { useQuests } from "@/lib/stores/useQuests";
 
 interface CollectibleProps {
   id: string;
@@ -30,27 +31,57 @@ export function Collectibles({ playerPosition }: { playerPosition: THREE.Vector3
 }
 
 function Collectible({ id, type, position, playerPosition }: CollectibleProps) {
+  const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const collectItem = useExploration((state) => state.collectItem);
   const playSuccess = useAudio((state) => state.playSuccess);
+  const quests = useQuests((state) => state.quests);
+  const incrementObjective = useQuests((state) => state.incrementObjective);
   const collectedRef = useRef(false);
+  const hasPlayerMovedRef = useRef(false);
   
   useFrame((state) => {
-    if (!meshRef.current || collectedRef.current) return;
+    if (!groupRef.current || !meshRef.current || collectedRef.current) return;
     
     // Rotate collectible
     meshRef.current.rotation.y = state.clock.elapsedTime * 2;
     
     // Bob up and down
-    meshRef.current.position.y = position[1] + Math.sin(state.clock.elapsedTime * 3) * 0.2;
+    meshRef.current.position.y = Math.sin(state.clock.elapsedTime * 3) * 0.2;
     
-    // Check for collection
+    // Check for collection only after player has moved
     if (playerPosition) {
-      const distance = meshRef.current.position.distanceTo(playerPosition);
-      if (distance < 1.5) {
-        collectedRef.current = true;
-        collectItem(id);
-        playSuccess();
+      // Mark that player has moved away from origin
+      if (!hasPlayerMovedRef.current) {
+        const distFromOrigin = playerPosition.length();
+        if (distFromOrigin > 0.5) {
+          hasPlayerMovedRef.current = true;
+        }
+      }
+      
+      // Only check for collection after player has moved
+      if (hasPlayerMovedRef.current) {
+        // Get world position of the collectible group
+        const worldPos = new THREE.Vector3();
+        groupRef.current.getWorldPosition(worldPos);
+        const distance = worldPos.distanceTo(playerPosition);
+        
+        if (distance < 1.2) {
+          collectedRef.current = true;
+          collectItem(id);
+          playSuccess();
+          
+          // Update quest objectives
+          quests.forEach(quest => {
+            if (quest.status === "active") {
+              quest.objectives.forEach(obj => {
+                if (obj.type === "collect" && obj.targetId === type && !obj.completed) {
+                  incrementObjective(quest.id, obj.id);
+                }
+              });
+            }
+          });
+        }
       }
     }
   });
@@ -78,7 +109,7 @@ function Collectible({ id, type, position, playerPosition }: CollectibleProps) {
   };
   
   return (
-    <group position={position}>
+    <group ref={groupRef} position={position}>
       <mesh ref={meshRef} castShadow>
         {getGeometry()}
         <meshStandardMaterial
